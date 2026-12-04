@@ -3,37 +3,61 @@ name: yriser-docker
 on:
   push:
     branches:
-      - "main"
+      - main
+      - master
     paths-ignore:
-      - ".github/**"
+      - ".github/workflows/documentation.yml"
       - "README.md"
       - "docs/**"
       - "LICENSE"
       - "CONTRIBUTING.md"
   release:
     types: [published]
-    
+
+permissions:
+  contents: read
+
 jobs:
-  build:
+  test-and-build:
     runs-on: ubuntu-latest
     steps:
-      -
-        name: Checkout
-        uses: actions/checkout@v3
-      -
-        name: Login to Docker Hub
-        uses: docker/login-action@v2
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      - name: Test
+        run: go test -race ./...
+      - name: Vet
+        run: go vet ./...
+      - name: Build Go binary
+        run: go build -o /tmp/yriser ./cmd/yriser
+      - name: Build Docker image
+        run: docker build --tag yriser:test .
+      - name: Smoke test Docker image
+        run: docker run --rm yriser:test -h
+
+  publish:
+    needs: test-and-build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Login to Docker Hub
+        uses: docker/login-action@v3
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
-      -
-        name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v2
-      -
-        name: Build and push
-        uses: docker/build-push-action@v4
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+      - name: Build and push
+        uses: docker/build-push-action@v6
         with:
           context: .
           file: ./Dockerfile
           push: true
-          tags: ${{ secrets.DOCKERHUB_USERNAME }}/yriser:latest
+          tags: |
+            ${{ secrets.DOCKERHUB_USERNAME }}/yriser:latest
+            ${{ secrets.DOCKERHUB_USERNAME }}/yriser:${{ github.ref_name }}

@@ -1,37 +1,39 @@
 # Reporting
 
-By default, Yriser will generate a CSV and a HTML report
+By default, Yriser generates CSV, HTML and JSON reports.
 
 ## Output Formats
 
-Prowler supports natively the following output formats:
+Yriser supports the following output formats:
 
 - CLI
 - CSV
 - HTML
 - JSON
 
-Hereunder is the structure for each of the supported report formats by Yriser:
+Reports are written under `output/csv/`, `output/html/` and `output/json/`. File names include the account, run timestamp and region.
 
 ### HTML
 
-The html report will be located in the output directory as the other files and it will look like:
+The HTML report is a self-contained dashboard. It shows the score and scan metrics, report parameters, account identity, tag findings and observed flexible tag values. Findings can be searched, the light/dark theme can be changed, and links to generated CSV/JSON exports are included. The Yriser logo is embedded, so it displays without an external image request.
 
-![Report output HTML](img/output-html.png)
+The screenshots below use simulated data generated with `./yriser -t`.
+
+![Yriser report dashboard in light theme](img/output-html.png)
 
 ### CSV
 
-#### Tag Assessment Details:
+#### Tag assessment details
 
 | ASSESSMENT_START_TIME	| TAG KEY | TAG VALUE | RESOURCE_ID | ACCOUNT_ID | REGION | 
 | --------------------- | ------  | ----------| ----------- | ---------- | ------ |
 
-#### Multiple Tag:
+#### Multiple tag values
 
 | TAG VALUE	| NUMBER |
 | ----------| ------ |
 
-### JSON
+### JSON details
 
 
 ``` json
@@ -55,7 +57,7 @@ The html report will be located in the output directory as the other files and i
 ]
 ```
 
-Multiple Tag:
+Multiple tag values are written to `mul-<report-name>.json` as a section marker followed by value/count entries:
 
 ``` json
 [
@@ -65,6 +67,10 @@ Multiple Tag:
   }
 ]
 ```
+
+## Test mode
+
+Run `./yriser -t` to generate sample reports without AWS credentials or API calls. The simulation includes six AWS service types. S3 and Slack actions are disabled.
 
 ## Slack
 

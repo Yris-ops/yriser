@@ -44,37 +44,55 @@ The full documentation can be found at [https://yris-ops.github.io/yriser/](http
 
 ## 🚀 Quick Start
 
-Yriser has been written in Shell using the `jq`, `bc` and AWS CLI.
-
-### From Github
-
-Once Yriser repository is cloned, get into the folder and you can run it:
-
-*Commands:*
+Yriser is implemented in Go and uses the AWS SDK directly. Go 1.24 or newer is required to build it.
 
 ``` shell
-cd yriser
+go build -o yriser ./cmd/yriser
+./yriser -p <aws_profile> -r "us-east-1 eu-west-1"
 ```
 
-### Configuration file
+Yriser reads `config.txt` and writes CSV, HTML and JSON reports under `output/`. AWS environment credentials, shared profiles, IAM roles and AWS SSO profiles are supported.
 
-Edit the configuration file 
+### Configuration
 
 ``` shell
 vi config.txt
 ```
 
-Below `## TAG KEY` and between `## TAG VALUE` place your tag keys. 
-
-Below `## TAG VALUE` and between `## END` place your tag values.
+Below `## TAG KEY`, list the tag keys. Below `## TAG VALUE`, add one corresponding allowed-value list per key. Use `()` for a required tag whose values are not fixed.
 
 ### Start
 
-Once Yriser repository is cloned, get into the folder and you can run it:
+``` shell
+./yriser
+```
+
+Use `-h` to show the options. By default, Yriser scans all configured AWS regions and generates CSV, HTML and JSON reports.
+
+To generate sample reports without AWS credentials or AWS API calls, run:
 
 ``` shell
-./yriser.sh
+./yriser -t
 ```
+
+This uses six simulated AWS resource types (EC2, S3, Lambda, RDS, DynamoDB and CloudWatch) and writes the reports under `output/`. The sample includes valid and invalid tag values, an untagged resource, an extra tag and flexible values. S3 and Slack uploads are disabled in test mode.
+
+### Docker
+
+Build the Go image and run it with AWS environment credentials:
+
+``` bash
+docker build -t yriser:latest .
+docker run --rm \
+  -e AWS_ACCESS_KEY_ID \
+  -e AWS_SECRET_ACCESS_KEY \
+  -e AWS_SESSION_TOKEN \
+  -v "$PWD/config.txt:/home/yriser/config.txt:ro" \
+  -v "$PWD/output:/home/yriser/output" \
+  yriser:latest
+```
+
+For AWS profiles or SSO, mount the local AWS configuration directory read-only and set `AWS_PROFILE` in the container.
 
 ## 🏛️ High level architecture
 
@@ -85,66 +103,38 @@ You can run Yriser from your workstation, an EC2 instance, ECS Fargate or any ot
 ## 🏁 Basic Usage
 
 ``` shell
-./yriser.sh
+./yriser
 ```
 
-![Short Display Yriser](docs/img/short-display.png)
+Yriser uses the AWS SDK credential chain, including environment credentials, shared profiles, SSO and IAM roles.
 
-> Running the `yriser.sh` script whitout options will use your environment variable credentials.
+By default, Yriser generates CSV, HTML and JSON reports.
 
-By default, Yriser will generate a CSV, HTM and JSON reports.
+The HTML report is saved under `output/html/`. It includes the assessment score, resource and tag metrics, AWS identity, searchable findings, flexible tag values and links to the generated CSV/JSON files. The light/dark theme toggle is available in the report header.
 
-The HTML report will be located in the output directory as the other files and it will look like:
+The screenshot below uses simulated test data.
 
-![Report output HTML](docs/tutorials/img/output-html.png)
+![Yriser report dashboard in light theme](docs/tutorials/img/output-html.png)
 
 You can always use -h to access to the usage information and all the possible options:
 
 ``` shell
-./yriser.sh -h
+./yriser -h
 ```
 
 More details at [https://yris-ops.github.io/yriser/](https://yris-ops.github.io/yriser/)
 
-## Docker
-
-Requirements:
-
-* Have `docker` installed: https://docs.docker.com/get-docker/.
-* AWS credentials.
-* In the command below, change `-v` to your local directory path in order to access the reports.
-* Before launching the Docker Image, create your `config.txt` local file.
-
-Commands:
-
-``` bash
-docker run -it \
---name yriser \
---env AWS_ACCESS_KEY_ID=$AWS_ACCESS_KEY_ID \
---env AWS_SECRET_ACCESS_KEY=$AWS_SECRET_ACCESS_KEY \
---env AWS_SESSION_TOKEN=$AWS_SESSION_TOKEN \
--v /your/local/dir/config.txt:/home/yriser/config.txt \
-czantoine/yriser:latest
-```
-
-Use this command to copy reports locally:
-
-```
-docker cp yriser:/home/yriser/output /path/output
-```
-
-### AWS
-
+## AWS
 You can always use -a to access to the usage information and all the possible options:
 
 ``` shell
-./yriser.sh -a
+./yriser -a
 ```
 
 Use a custom AWS profile with -p and/or AWS regions which you want to audit with -r:
 
 ``` shell
-./yriser.sh -p <aws_profile> -r "us-east-1 eu-west-1"
+./yriser -p <aws_profile> -r "us-east-1 eu-west-1"
 ```
 
 > By default, Yriser will scan all AWS regions.

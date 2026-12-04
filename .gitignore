@@ -3,6 +3,7 @@
 
 # Yriser output
 output/
+/yriser
 
 # VSCode files
 .vscode/

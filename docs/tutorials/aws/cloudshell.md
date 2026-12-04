@@ -4,7 +4,9 @@ Yriser can be easely executed in AWS CloudShell.
 
 ``` shell
 git clone https://github.com/yris-ops/yriser.git
-./yriser.sh
+cd yriser
+go build -o yriser ./cmd/yriser
+./yriser
 ```
 
 Now enjoy Yriser

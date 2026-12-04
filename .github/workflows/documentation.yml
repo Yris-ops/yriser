@@ -8,10 +8,7 @@ on:
       - ".github/**"
       - "README.md"
       - "Dockerfile"
-      - "yriser.sh"
-      - "report_tag.sh"
       - "LICENSE"
-      - "generate.sh"
       - "CONTRIBUTING.md"
   release:
     types: [published]

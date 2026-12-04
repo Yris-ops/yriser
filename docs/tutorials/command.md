@@ -1,11 +1,41 @@
 # Command
 
+## Build
+
+Build the Go CLI from the repository root:
+
+``` shell
+go build -o yriser ./cmd/yriser
+```
+
+Yriser keeps the existing short options. For example:
+
+``` shell
+./yriser -h
+./yriser -p <aws_profile> -r "us-east-1 eu-west-1"
+./yriser -o -j
+./yriser -s <bucket-name>
+./yriser -w <webhook-url>
+```
+
+It writes CSV, HTML and JSON reports under `output/` by default. `-u` disables CSV and must be combined with `-o -j`.
+
+## Test mode
+
+Generate sample reports from simulated AWS resources without credentials or AWS API calls:
+
+``` shell
+./yriser -t
+```
+
+By default, the simulation uses `us-east-1`. It includes EC2, S3, Lambda, RDS, DynamoDB and CloudWatch resources, with valid tags, invalid values, an untagged resource, an extra tag and flexible values. You can select a region with `-r`. S3 uploads (`-s`) and Slack notifications (`-w`) are disabled in test mode.
+
 ## Help
 
 Display help documentation:
 
 ``` shell
-./yriser.sh -h
+./yriser -h
 ```
 
 ## Yriser Version 
@@ -13,7 +43,7 @@ Display help documentation:
 Show Yriser version:
 
 ``` shell
-./yriser.sh -v
+./yriser -v
 ```
 
 ## Hide Yriser Banner
@@ -21,7 +51,7 @@ Show Yriser version:
 Yriser can run without showing its banner:
 
 ``` shell
-./yriser.sh -b
+./yriser -b
 ```
 
 ## Display Configuration file
@@ -29,14 +59,14 @@ Yriser can run without showing its banner:
 Show `config.txt` file:
 
 ``` shell
-./yriser.sh -c
+./yriser -c
 ```
 ## Disable HTML output
 
 Only CLI Input without HTML
 
 ``` shell
-./yriser.sh -o
+./yriser -o
 ```
 
 > Do not disable output without CSV (command -u) for the HTML outputs
@@ -46,7 +76,7 @@ Only CLI Input without HTML
 Only CLI Input without CSV
 
 ``` shell
-./yriser.sh -u
+./yriser -u -o -j
 ```
 
 ## Disable JSON output
@@ -54,7 +84,7 @@ Only CLI Input without CSV
 Only CLI Input without JSON.
 
 ``` shell
-./yriser.sh -j
+./yriser -j
 ```
 
 > Do not disable output without CSV (command -u) for the JSON outputs
@@ -64,7 +94,7 @@ Only CLI Input without JSON.
 Send report result to Slack
 
 ``` shell
-./yriser.sh -w <webhook_token>
+./yriser -w <webhook_token>
 ```
 
 ## AWS
@@ -74,7 +104,7 @@ Send report result to Slack
 Display help documentation for AWS provider:
 
 ``` shell
-./yriser.sh -a
+./yriser -a
 ```
 
 ### Scan specific AWS Region
@@ -82,7 +112,7 @@ Display help documentation for AWS provider:
 Yriser can scan specific region(s) with:
 
 ``` shell
-./yriser.sh -r "us-east-1 eu-west-1"
+./yriser -r "us-east-1 eu-west-1"
 ```
 
 ### Use AWS Profile
@@ -90,7 +120,7 @@ Yriser can scan specific region(s) with:
 Yriser can use your custom AWS Profile with:
 
 ``` shell
-./yriser.sh -p <aws_profile>
+./yriser -p <aws_profile>
 ```
 
 ### Send report to AWS S3 Bucket
@@ -98,5 +128,5 @@ Yriser can use your custom AWS Profile with:
 To save your report in an S3 bucket, use -s to be uploaded to S3:
 
 ``` shell
-./yriser.sh -s bucket-yriser-demo
+./yriser -s bucket-yriser-demo
 ```

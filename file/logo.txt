@@ -2,6 +2,6 @@ __  __     _
 \ \/ /____(_)_______  _____
  \  / ___/ / ___/ _ \/ ___/
  / / /  / (__  )  __/ /    
-/_/_/  /_/____/\___/_/ v0.0.3 - Santa Fe
+/_/_/  /_/____/\___/_/ v1.0.0 - Hurricane
 An Open-Source FinOps Tool for Efficient Tag Management
 

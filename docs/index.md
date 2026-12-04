@@ -11,10 +11,10 @@
 
 You are currently in the Getting Started section where you can find general information and requirements to help start with the tool.
 
-* In the [Tutorials](tutorials/command) section you will see how to take advantage of all the features in Yriser.
-* In the [Best Practices](tutorials/best-pratices/build) section you will see who implement a tagging strategy.
-* In the [Contact Us](contact) section you can find how to reach us out in case of technical issues.
-* In the [About](about) section you will find more information about the Yriser team and license.
+* In the [Tutorials](tutorials/command.md) section you will see how to take advantage of all the features in Yriser.
+* In the [Best Practices](tutorials/best-pratices/build.md) section you will see how to implement a tagging strategy.
+* In the [Contact Us](contact.md) section you can find how to reach us in case of technical issues.
+* In the [About](about.md) section you will find more information about the Yriser team and license.
 
 ## About Yriser
 
@@ -32,30 +32,26 @@ You are currently in the Getting Started section where you can find general info
 
 ## Quick Start
 
-Yriser has been written in Shell using the `jq`, `bc` and AWS CLI.
-
-> See [Requirements](getting-started/requirements) section to install `jq`, `bc` and AWS CLI.
+Yriser is written in Go and uses the AWS SDK directly. Go 1.24 or newer is required to build it.
 
 ### Installation
 
 Once Yriser repository is cloned, get into the folder and you can run it:
 
-=== "Generic"
+=== "Build from source"
 
     _Requirements_:
 
-    * `jq`
-    * `bc`
-    * `aws cli`
-    * AWS credentials
+    * Go 1.24 or newer
+    * AWS credentials, shared profile, SSO profile or IAM role
 
     _Commands_:
 
     ``` bash
     git clone https://github.com/yris-ops/yriser
-    chmod -R +x yriser/
     cd yriser
-    ./yriser.sh -v
+    go build -o yriser ./cmd/yriser
+    ./yriser -v
     ```
 
 === "Docker"
@@ -75,59 +71,24 @@ Once Yriser repository is cloned, get into the folder and you can run it:
     --env AWS_SECRET_ACCESS_KEY=$AWS_SECRET_ACCESS_KEY \
     --env AWS_SESSION_TOKEN=$AWS_SESSION_TOKEN \
     -v /your/local/dir/config.txt:/home/yriser/config.txt \
+    -v /your/local/dir/output:/home/yriser/output \
     czantoine/yriser:latest
-    ```
-
-=== "macOS"
-
-    _Requirements_:
-
-    * `brew install jq`
-    * `brew install bc`
-    * `aws cli`
-    * AWS credentials
-
-    _Commands_:
-
-    ``` bash
-    git clone https://github.com/yris-ops/yriser
-    chmod -R +x yriser/
-    cd yriser
-    ./yriser.sh -v
-    ```
-
-=== "Amazon Linux 2"
-
-    _Requirements_:
-
-    * `sudo yum install jq`
-    * `sudo yum install bc`
-    * AWS credentials
-
-    _Commands_:
-
-    ``` bash
-    git clone https://github.com/yris-ops/yriser
-    chmod -R +x yriser/
-    cd yriser
-    ./yriser.sh -v
     ```
 
 === "AWS CloudShell"
 
     _Requirements_:
 
-    * `sudo yum install jq`
-    * `sudo yum install bc`
-    * AWS credentials
+    * Go 1.24 or newer
+    * AWS CloudShell credentials
 
     _Commands_:
 
     ``` bash
     git clone https://github.com/yris-ops/yriser
-    chmod -R +x yriser/
     cd yriser
-    ./yriser.sh -v
+    go build -o yriser ./cmd/yriser
+    ./yriser -v
     ```
 
 ### Configuration file 
@@ -142,52 +103,50 @@ Below `## TAG KEY` and between `## TAG VALUE` place your tag keys.
 
 Below `## TAG VALUE` and between `## END` place your tag values.
 
-More options and executions methods that will save your time in [Configuration file](tutorials/configuration-file)
+More options and execution methods are available in [Configuration file](tutorials/configuration-file.md).
 
 ## High level architecture
 
 You can run Yriser from your workstation, an EC2 instance, ECS Fargate or any other container, Codebuild, CloudShell, Cloud9 and many more.
 
-![Archi](/img/hight-level-architecture.jpg)
+![Archi](img/hight-level-architecture.jpg)
 
 ## Basic Usage
 
 ``` shell
-./yriser.sh
+./yriser
 ```
 
-![Short Display Yriser](img/short-display.png)
+Yriser uses the AWS SDK credential chain, including environment credentials, shared profiles, SSO and IAM roles.
 
-> Running the `yriser.sh` script whitout options will use your environment variable credentials, see [Requirements](getting-started/requirements) section to review the credentials settings.
+By default, Yriser generates CSV, HTML and JSON reports. The HTML report includes the score and resource metrics, AWS identity, searchable findings, flexible tag values, export links and a light/dark theme toggle.
 
-By default, Yriser will generate a CSV and HTM reports.
+![Yriser report dashboard](tutorials/img/output-html.png)
 
-The HTML report will be located in the output directory as the other files and it will look like:
-
-![Report output HTML](tutorials/img/output-html.png)
-
-More options and executions methods that will save your time in [Commands](tutorials/command)
+More options and execution methods are available in [Commands](tutorials/command.md).
 
 You can always use -h to access to the usage information and all the possible options:
 
 ``` shell
-./yriser.sh -h
+./yriser -h
 ```
+
+To preview report generation without AWS credentials or API calls, run `./yriser -t`. Test mode simulates six AWS service types and disables external S3 and Slack actions.
 
 ### AWS
 
 You can always use -a to access to the usage information and all the possible options:
 
 ``` shell
-./yriser.sh -a
+./yriser -a
 ```
 
 Use a custom AWS profile with -p and/or AWS regions which you want to audit with -r:
 
 ``` shell
-./yriser.sh -p <aws_profile> -r "us-east-1 eu-west-1"
+./yriser -p <aws_profile> -r "us-east-1 eu-west-1"
 ```
 
 > By default, Yriser will scan all AWS regions.
 
-See more details about AWS Authentication in [Requirements](getting-started/requirements).
+See more details about AWS Authentication in [Requirements](getting-started/requirements.md).

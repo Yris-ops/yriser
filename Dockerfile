@@ -1,46 +1,19 @@
-#This file is part of Yriser.
-#SPDX-License-Identifier: Apache-2.0
+FROM golang:1.24-bookworm AS build
 
-#Licensed to the Apache Software Foundation (ASF) under one
-#or more contributor license agreements.  See the NOTICE file
-#distributed with this work for additional information
-#regarding copyright ownership.  The ASF licenses this file
-#to you under the Apache License, Version 2.0 (the
-#"License"); you may not use this file except in compliance
-#with the License.  You may obtain a copy of the License at
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+ARG TARGETARCH
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=${TARGETARCH:-amd64} go build -trimpath -ldflags="-s -w" -o /out/yriser ./cmd/yriser
 
-#http://www.apache.org/licenses/LICENSE-2.0
+FROM debian:bookworm-slim
 
-#Unless required by applicable law or agreed to in writing,
-#software distributed under the License is distributed on an
-#"AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
-#KIND, either express or implied.  See the License for the
-#specific language governing permissions and limitations
-#under the License.
-
-FROM debian:11-slim
-
-LABEL \ 
-    maintainer="https://github.com/yris/yriser" \
-    license="Apache-2.0"
-
-RUN apt-get update && apt-get install -y
-
-RUN apt-get install curl jq unzip bc -y
-
-RUN curl "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip" -o "awscliv2.zip"
-RUN unzip awscliv2.zip
-RUN ./aws/install
-    
-# Create nonroot user
-RUN mkdir -p /home/yriser && \
-    echo 'yriser:x:1000:1000:yriser:/home/yriser:' > /etc/passwd && \
-    echo 'yriser:x:1000:' > /etc/group && \
-    chown -R yriser:yriser /home/yriser
-USER yriser
-
+RUN useradd --uid 10001 --create-home --shell /usr/sbin/nologin yriser
 WORKDIR /home/yriser
-COPY ./ /home/yriser/
+COPY --from=build --chown=yriser:yriser /out/yriser /usr/local/bin/yriser
+COPY --chown=yriser:yriser config.txt /home/yriser/config.txt
+COPY --chown=yriser:yriser file/logo.txt /home/yriser/file/logo.txt
 
 USER yriser
-ENTRYPOINT ["./yriser.sh"]
+ENTRYPOINT ["/usr/local/bin/yriser"]
