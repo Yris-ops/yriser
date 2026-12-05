@@ -79,8 +79,6 @@ extra:
     provider: google
     property: G-5WFL4K8FR3
   social:
-    - icon: fontawesome/brands/slack
-      link: https://yrisgroupe.slack.com/join/shared_invite/zt-1q51z8dmv-GC0XzUSclzBnUQ0tpKhznw
     - icon: fontawesome/brands/github
       link: https://github.com/yris-ops/yriser
     - icon: fontawesome/brands/twitter

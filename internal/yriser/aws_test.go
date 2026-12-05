@@ -2,6 +2,7 @@ package yriser
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -38,6 +39,31 @@ func TestAWSProviderAgainstLocalMockServices(t *testing.T) {
 			}
 			s3Objects = append(s3Objects, request.URL.Path+":"+string(contents))
 			writer.WriteHeader(http.StatusOK)
+			return
+		}
+		if request.Header.Get("X-Amz-Target") == "StarlingDoveService.SelectAggregateResourceConfig" {
+			requestBody, err := io.ReadAll(request.Body)
+			if err != nil {
+				t.Error(err)
+			}
+			var requestFields map[string]any
+			if err := json.Unmarshal(requestBody, &requestFields); err != nil {
+				t.Error(err)
+			}
+			if requestFields["ConfigurationAggregatorName"] != "organization" {
+				t.Errorf("unexpected AWS Config aggregator request: %s", requestBody)
+			}
+			expression, _ := requestFields["Expression"].(string)
+			if !strings.Contains(expression, "awsRegion = 'eu-west-1'") ||
+				!strings.Contains(expression, "configuration") || !strings.Contains(expression, "arn") {
+				t.Errorf("query did not filter the requested source region: %q", expression)
+			}
+			writer.Header().Set("Content-Type", "application/x-amz-json-1.1")
+			if requestFields["NextToken"] == nil {
+				_, _ = io.WriteString(writer, `{"NextToken":"config-page-2","Results":["{\"resourceId\":\"i-1\",\"resourceType\":\"AWS::EC2::Instance\",\"accountId\":\"123456789012\",\"awsRegion\":\"eu-west-1\",\"arn\":\"arn:aws:ec2:eu-west-1:123456789012:instance/i-1\",\"configuration\":{\"tags\":{\"Environment\":\"test\"}}}"]}`)
+			} else {
+				_, _ = io.WriteString(writer, `{"Results":["{\"resourceId\":\"bucket-1\",\"resourceType\":\"AWS::S3::Bucket\",\"accountId\":\"210987654321\",\"awsRegion\":\"eu-west-1\",\"arn\":\"arn:aws:s3:::bucket-1\",\"configuration\":\"{\\\"tags\\\":[]}\"}"]}`)
+			}
 			return
 		}
 		if !strings.Contains(contentType, "application/cbor") {
@@ -117,6 +143,24 @@ func TestAWSProviderAgainstLocalMockServices(t *testing.T) {
 	}
 	if len(tagRequestTokens) != 2 || tagRequestTokens[0] != "" || tagRequestTokens[1] != "next-page" {
 		t.Fatalf("provider did not follow pagination: %#v", tagRequestTokens)
+	}
+	configProvider := &AWSProvider{
+		config: provider.config, endpoint: server.URL, inventorySource: "config-aggregator",
+		aggregatorName: "organization", aggregatorRegion: "us-east-1",
+	}
+	configResources, err := configProvider.ListResources(context.Background(), "eu-west-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(configResources) != 2 ||
+		configResources[0].ID != "arn:aws:ec2:eu-west-1:123456789012:instance/i-1" ||
+		configResources[0].AccountID != "123456789012" ||
+		configResources[0].Service != "ec2" ||
+		configResources[0].Tags["Environment"] != "test" ||
+		configResources[1].ID != "arn:aws:s3:::bucket-1" ||
+		configResources[1].AccountID != "210987654321" ||
+		configResources[1].Service != "s3" {
+		t.Fatalf("unexpected AWS Config aggregate inventory: %#v", configResources)
 	}
 
 	outputDirectory := t.TempDir()

@@ -1,0 +1,42 @@
+version: 1
+tags:
+  # Fixed values: only these environment names are accepted.
+  - key: Environment
+    description: Identifies the deployment lifecycle stage
+    severity: high
+    # Example recommendation; set this to the correct value for your resources.
+    remediation_value: development
+    allowed_values:
+      - development
+      - test
+      - staging
+      - production
+
+  # Flexible values: the key is required, but its value can vary.
+  - key: Owner
+    description: Identifies the team accountable for the resource
+    severity: critical
+    flexible: true
+
+  # Hyphens and colons are valid in tag keys.
+  - key: "Cost-Center"
+    description: Maps the resource to a financial cost center
+    severity: medium
+    pattern: "[a-z]+"
+    min_length: 3
+    max_length: 24
+    case: lowercase
+    # Example recommendation; set this to the correct value for your resources.
+    remediation_value: engineering
+    allowed_values:
+      - engineering
+      - finance
+      - operations
+
+  - key: Date
+    description: Records the relevant tagging or provisioning date
+    severity: low
+    excluded_services:
+      - s3
+    flexible: true
+    date_format: "2006-01-02"

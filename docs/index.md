@@ -1,152 +1,91 @@
-<p href="https://github.com/Yriser-cloud/Yriser">
-<img align="right" src="./img/yriser-logo.png" height="100">
+<p>
+<img align="right" src="./img/yriser-logo.png" height="100" alt="Yriser logo">
 </p>
-<br>
 
 # Yriser Documentation
 
-<br><br>
+Yriser is an open-source FinOps tool for assessing AWS resource tags against your tagging policies. Use this documentation to install Yriser, configure rules, run assessments and understand the generated reports.
 
-**Welcome to [Yriser Open Source](https://github.com/yris-ops/yriser/) Documentation!** 📄
+## Quick start
 
-You are currently in the Getting Started section where you can find general information and requirements to help start with the tool.
-
-* In the [Tutorials](tutorials/command.md) section you will see how to take advantage of all the features in Yriser.
-* In the [Best Practices](tutorials/best-pratices/build.md) section you will see how to implement a tagging strategy.
-* In the [Contact Us](contact.md) section you can find how to reach us in case of technical issues.
-* In the [About](about.md) section you will find more information about the Yriser team and license.
-
-## About Yriser
-
-**Yriser** is an Open Source FinOps tool to perform AWS tagging best practices, tagging strategy, continuous adjustments in cloud optimization.
-
-**Yriser** will help you answer these questions:
-
-* How are tags enforced and what methods and automation will be used (proactive vs reactive)?
-* How are tagging effectiveness and goals measured?
-* How often should the tagging strategy be reviewed?
-* Who drives improvements? How is this done?
-
-[![Twitter URL](https://img.shields.io/twitter/url/https/twitter.com/toniblyx.svg?style=social&label=Follow%20%40cz_antoine)](https://twitter.com/cz_antoine)
-<a href="https://www.linkedin.com/in/antoine-cichowicz-837575b1"><img alt="Linkedin" src="https://img.shields.io/badge/-Antoine-blue?style=flat-square&logo=Linkedin&logoColor=white"></a>
-
-## Quick Start
-
-Yriser is written in Go and uses the AWS SDK directly. Go 1.24 or newer is required to build it.
-
-### Installation
-
-Once Yriser repository is cloned, get into the folder and you can run it:
+Choose how to run Yriser:
 
 === "Build from source"
 
-    _Requirements_:
+    **Requirements:** Go 1.24 or newer. AWS credentials are only needed for a live assessment.
 
-    * Go 1.24 or newer
-    * AWS credentials, shared profile, SSO profile or IAM role
-
-    _Commands_:
-
-    ``` bash
-    git clone https://github.com/yris-ops/yriser
+    ```shell
+    git clone https://github.com/yris-ops/yriser.git
     cd yriser
     go build -o yriser ./cmd/yriser
-    ./yriser -v
     ```
+
+    Preview sample reports without AWS credentials or API calls:
+
+    ```shell
+    ./yriser -t
+    ```
+
+    For a live assessment, first configure `config.yaml` and AWS credentials, then run `./yriser -p my-aws-profile -r "us-east-1"`. Replace `my-aws-profile` with a profile configured on your machine. Verify the AWS account with `aws sts get-caller-identity --profile my-aws-profile` before scanning.
 
 === "Docker"
 
-    _Requirements_:
+    **Requirements:** Docker and AWS credentials for a live assessment.
 
-    * Have `docker` installed: https://docs.docker.com/get-docker/.
-    * AWS credentials
-    * In the command below, change `-v` to your local directory path in order to access the reports.
+    Build the image and run it with the configuration and output directories mounted:
 
-    _Commands_:
-
-    ``` bash
-    docker run -it \
-    --name yriser \
-    --env AWS_ACCESS_KEY_ID=$AWS_ACCESS_KEY_ID \
-    --env AWS_SECRET_ACCESS_KEY=$AWS_SECRET_ACCESS_KEY \
-    --env AWS_SESSION_TOKEN=$AWS_SESSION_TOKEN \
-    -v /your/local/dir/config.txt:/home/yriser/config.txt \
-    -v /your/local/dir/output:/home/yriser/output \
-    czantoine/yriser:latest
+    ```shell
+    docker build -t yriser:latest .
+    mkdir -p output
+    docker run --rm \
+      -e AWS_ACCESS_KEY_ID \
+      -e AWS_SECRET_ACCESS_KEY \
+      -e AWS_SESSION_TOKEN \
+      -v "$PWD/config.yaml:/home/yriser/config.yaml:ro" \
+      -v "$PWD/output:/home/yriser/output" \
+      yriser:latest
     ```
+
+    For a simulation, add `-t` after the image name. For named AWS profiles or SSO, mount your local AWS configuration directory read-only at `/home/yriser/.aws` and set `AWS_PROFILE` in the container.
 
 === "AWS CloudShell"
 
-    _Requirements_:
+    CloudShell provides AWS credentials for the active account. Build Yriser and generate sample reports:
 
-    * Go 1.24 or newer
-    * AWS CloudShell credentials
-
-    _Commands_:
-
-    ``` bash
-    git clone https://github.com/yris-ops/yriser
+    ```shell
+    git clone https://github.com/yris-ops/yriser.git
     cd yriser
     go build -o yriser ./cmd/yriser
-    ./yriser -v
+    ./yriser -t
     ```
 
-### Configuration file 
+    For a live assessment, configure `config.yaml`, confirm the active account and run `./yriser -r "us-east-1"`.
 
-Edit the configuration file 
+## Next steps
 
-``` shell
-vi config.txt
-```
+- [Requirements](getting-started/requirements.md) — Go version, AWS credentials and IAM permissions.
+- [Command guide](tutorials/command.md) — simulation, live scans, CLI options and troubleshooting.
+- [Configuration file](tutorials/configuration-file.md) — define and validate tag rules.
+- [Reporting](tutorials/reporting.md) — HTML dashboard, assessment history, CSV and JSON outputs.
+- [AWS authentication](tutorials/aws/authentication.md) — configure profiles and credentials.
+- [Tagging best practices](tutorials/best-pratices/build.md) — develop a tagging strategy.
 
-Below `## TAG KEY` and between `## TAG VALUE` place your tag keys. 
+## About Yriser
 
-Below `## TAG VALUE` and between `## END` place your tag values.
+Yriser helps teams assess how consistently AWS resources are tagged, measure tagging coverage and identify opportunities to improve their tagging strategy.
 
-More options and execution methods are available in [Configuration file](tutorials/configuration-file.md).
-
-## High level architecture
-
-You can run Yriser from your workstation, an EC2 instance, ECS Fargate or any other container, Codebuild, CloudShell, Cloud9 and many more.
-
-![Archi](img/hight-level-architecture.jpg)
-
-## Basic Usage
-
-``` shell
-./yriser
-```
-
-Yriser uses the AWS SDK credential chain, including environment credentials, shared profiles, SSO and IAM roles.
-
-By default, Yriser generates CSV, HTML and JSON reports. The HTML report includes the score and resource metrics, AWS identity, searchable findings, flexible tag values, export links and a light/dark theme toggle.
+It generates per-scope CSV, HTML and JSON reports, plus consolidated HTML/JSON summaries for multi-account or multi-region runs. The HTML dashboard includes a score, findings, service and rule breakdowns, assessment history and an interactive remediation plan. Optional AWS Config aggregator inventory can broaden resource discovery beyond the tagging API; severity-aware CI gates and GitHub Actions annotations help automate policy checks. See [Command guide](tutorials/command.md), [Configuration file](tutorials/configuration-file.md) and [Reporting](tutorials/reporting.md) for details.
 
 ![Yriser report dashboard](tutorials/img/output-html.png)
 
-More options and execution methods are available in [Commands](tutorials/command.md).
+## Architecture
 
-You can always use -h to access to the usage information and all the possible options:
+Yriser can run on a workstation, an EC2 instance, ECS Fargate, AWS CloudShell or other container and build environments.
 
-``` shell
-./yriser -h
-```
+![Yriser high-level architecture](img/hight-level-architecture.jpg)
 
-To preview report generation without AWS credentials or API calls, run `./yriser -t`. Test mode simulates six AWS service types and disables external S3 and Slack actions.
+## Project links
 
-### AWS
-
-You can always use -a to access to the usage information and all the possible options:
-
-``` shell
-./yriser -a
-```
-
-Use a custom AWS profile with -p and/or AWS regions which you want to audit with -r:
-
-``` shell
-./yriser -p <aws_profile> -r "us-east-1 eu-west-1"
-```
-
-> By default, Yriser will scan all AWS regions.
-
-See more details about AWS Authentication in [Requirements](getting-started/requirements.md).
+- [Source code](https://github.com/yris-ops/yriser)
+- [Contact and support](contact.md)
+- [About the project](about.md)

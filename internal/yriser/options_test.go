@@ -39,7 +39,100 @@ func TestParseOptionsRequiresAllExportsDisabledWithoutCSV(t *testing.T) {
 }
 
 func TestParseOptionsRejectsUnknownAndMissingValues(t *testing.T) {
-	for _, args := range [][]string{{"-z"}, {"-p"}, {"input.txt"}} {
+	for _, args := range [][]string{{"-z"}, {"-p"}, {"-d"}, {"input.txt"}} {
+		if _, err := ParseOptions(args); err == nil {
+			t.Errorf("ParseOptions(%v) expected an error", args)
+		}
+	}
+}
+
+func TestParseOptionsAcceptsHistoryDatabasePath(t *testing.T) {
+	options, err := ParseOptions([]string{"-d", "/tmp/yriser-history.db"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if options.HistoryDB != "/tmp/yriser-history.db" {
+		t.Fatalf("HistoryDB = %q, want custom database path", options.HistoryDB)
+	}
+}
+
+func TestParseOptionsAcceptsCIPolicyFlags(t *testing.T) {
+	tests := []struct {
+		name string
+		args []string
+		want Options
+	}{
+		{
+			name: "findings flag",
+			args: []string{"--fail-on-findings"},
+			want: Options{FailOnFindings: true},
+		},
+		{
+			name: "score separated",
+			args: []string{"--min-score", "95.5"},
+			want: Options{MinScore: 95.5, HasMinScore: true},
+		},
+		{
+			name: "score equals",
+			args: []string{"--min-score=80"},
+			want: Options{MinScore: 80, HasMinScore: true},
+		},
+		{
+			name: "new findings and severity",
+			args: []string{"--fail-on-new-findings", "--fail-on-severity", "high"},
+			want: Options{FailOnNewFindings: true, FailOnSeverity: "high"},
+		},
+		{
+			name: "GitHub annotations",
+			args: []string{"--github-annotations"},
+			want: Options{GitHubAnnotations: true},
+		},
+		{
+			name: "Config aggregator",
+			args: []string{"--config-aggregator", "organization", "--config-region=us-east-1"},
+			want: Options{InventorySource: "config-aggregator", ConfigAggregator: "organization", ConfigRegion: "us-east-1"},
+		},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			got, err := ParseOptions(test.args)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got.FailOnFindings != test.want.FailOnFindings || got.FailOnNewFindings != test.want.FailOnNewFindings ||
+				got.FailOnSeverity != test.want.FailOnSeverity || got.MinScore != test.want.MinScore ||
+				got.HasMinScore != test.want.HasMinScore || got.GitHubAnnotations != test.want.GitHubAnnotations ||
+				got.InventorySource != test.want.InventorySource || got.ConfigAggregator != test.want.ConfigAggregator ||
+				got.ConfigRegion != test.want.ConfigRegion {
+				t.Errorf("ParseOptions(%v) = %#v, want CI policy %#v", test.args, got, test.want)
+			}
+		})
+	}
+
+}
+
+func TestParseOptionsRejectsInvalidNewFeatures(t *testing.T) {
+	for _, args := range [][]string{
+		{"--fail-on-severity", "urgent"},
+		{"--config-aggregator", "org", "--inventory-source", "tagging-api"},
+		{"--inventory-source", "config-aggregator"},
+		{"--config-region", "us-east-1"},
+		{"-t", "--config-aggregator", "org"},
+		{"--config-aggregator", "org", "--config-region="},
+	} {
+		if _, err := ParseOptions(args); err == nil {
+			t.Errorf("ParseOptions(%v) expected an error", args)
+		}
+	}
+}
+
+func TestParseOptionsRejectsInvalidMinimumScore(t *testing.T) {
+	for _, args := range [][]string{
+		{"--min-score"},
+		{"--min-score", "not-a-number"},
+		{"--min-score", "-1"},
+		{"--min-score=100.1"},
+	} {
 		if _, err := ParseOptions(args); err == nil {
 			t.Errorf("ParseOptions(%v) expected an error", args)
 		}

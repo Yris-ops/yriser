@@ -14,14 +14,27 @@ type Identity struct {
 }
 
 type Resource struct {
-	ID   string
-	Tags map[string]string
+	ID        string
+	AccountID string
+	Region    string
+	Service   string
+	Tags      map[string]string
 }
 
 type Provider interface {
 	Name() string
 	Identity(context.Context) (Identity, error)
 	ListResources(context.Context, string) ([]Resource, error)
+}
+
+type InventoryMetadata struct {
+	Source      string
+	Status      string
+	Limitations []string
+}
+
+type InventoryMetadataProvider interface {
+	InventoryMetadata() InventoryMetadata
 }
 
 type ReportRow struct {
@@ -44,6 +57,46 @@ type TagCheck struct {
 	Key        string
 	Value      string
 	Valid      bool
+	Exempted   bool
+}
+
+type ExceptionResult struct {
+	ResourceARN string
+	TagKey      string
+	Reason      string
+	ExpiresOn   string
+	Status      string
+	AppliedTo   int
+}
+
+type RuleAssessmentSummary struct {
+	Key           string
+	Description   string
+	Severity      string
+	Policy        string
+	AllowedValues []string
+	Observed      int
+	Compliant     int
+	Violations    int
+	Missing       int
+	Exempted      int
+	Score         float64
+	Pattern       string
+	MinLength     int
+	MaxLength     int
+	Case          string
+	DateFormat    string
+}
+
+type ServiceAssessmentSummary struct {
+	Service    string
+	Resources  int
+	Compliant  int
+	Violations int
+	Missing    int
+	Other      int
+	Exempted   int
+	Score      float64
 }
 
 type Assessment struct {
@@ -59,7 +112,9 @@ type Assessment struct {
 	CorrectTags       int
 	TagErrors         int
 	WithoutTags       int
+	MissingTags       int
 	OtherTags         int
+	ExemptedChecks    int
 	Score             float64
 	Issues            []ReportRow
 	ConfiguredTagKeys []string
@@ -67,4 +122,22 @@ type Assessment struct {
 	FlexibleTagKeys   []string
 	TagChecks         []TagCheck
 	MultiValueCounts  []MultiValueCount
+	RuleSummary       []RuleAssessmentSummary
+	ServiceSummary    []ServiceAssessmentSummary
+	Exceptions        []ExceptionResult
+	Coverage          AssessmentCoverage
+	History           *HistoryComparison
+}
+
+type AssessmentCoverage struct {
+	Source             string
+	Status             string
+	InventorySucceeded bool
+	ResourcesReturned  int
+	ResourcesEvaluated int
+	ExcludedChecks     int
+	ExemptedChecks     int
+	Services           []string
+	Limitations        []string
+	Failure            string
 }

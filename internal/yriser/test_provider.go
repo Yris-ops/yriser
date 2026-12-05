@@ -15,6 +15,13 @@ func newSimulatedAWSProvider(config Config) *simulatedAWSProvider {
 
 func (provider *simulatedAWSProvider) Name() string { return "AWS (simulation)" }
 
+func (provider *simulatedAWSProvider) InventoryMetadata() InventoryMetadata {
+	return InventoryMetadata{
+		Source: "Yriser simulated AWS inventory",
+		Status: "complete",
+	}
+}
+
 func (provider *simulatedAWSProvider) Identity(context.Context) (Identity, error) {
 	return Identity{
 		AccountID: "000000000000",
@@ -25,18 +32,10 @@ func (provider *simulatedAWSProvider) Identity(context.Context) (Identity, error
 
 func (provider *simulatedAWSProvider) ListResources(_ context.Context, region string) ([]Resource, error) {
 	validTags := make(map[string]string, len(provider.config.Rules)+1)
-	flexibleRule := ""
-	fixedRule := ""
 	for _, rule := range provider.config.Rules {
 		if rule.Flexible {
 			validTags[rule.Key] = "simulated-value"
-			if flexibleRule == "" {
-				flexibleRule = rule.Key
-			}
 			continue
-		}
-		if fixedRule == "" {
-			fixedRule = rule.Key
 		}
 		if len(rule.AllowedValues) > 0 {
 			validTags[rule.Key] = rule.AllowedValues[0]
@@ -46,23 +45,32 @@ func (provider *simulatedAWSProvider) ListResources(_ context.Context, region st
 	}
 
 	invalidS3Tags := cloneTags(validTags)
-	if fixedRule != "" {
-		invalidS3Tags[fixedRule] = invalidTestValue(provider.config, fixedRule)
-	} else {
+	for _, rule := range provider.config.Rules {
+		if !rule.Flexible {
+			invalidS3Tags[rule.Key] = invalidTestValue(provider.config, rule.Key)
+		}
+	}
+	if len(provider.config.Rules) == 0 {
 		invalidS3Tags["UnconfiguredTestTag"] = "simulated-value"
 	}
 	invalidDynamoTags := cloneTags(validTags)
-	if fixedRule != "" {
-		invalidDynamoTags[fixedRule] = invalidTestValue(provider.config, fixedRule) + "_second"
-	} else {
+	for _, rule := range provider.config.Rules {
+		if !rule.Flexible {
+			invalidDynamoTags[rule.Key] = invalidTestValue(provider.config, rule.Key) + "_second"
+		}
+	}
+	if len(provider.config.Rules) == 0 {
 		invalidDynamoTags["UnconfiguredTestTag"] = "simulated-value-second"
 	}
 	flexibleTags := cloneTags(validTags)
-	if flexibleRule != "" {
-		flexibleTags[flexibleRule] = "simulated-alternate-value"
+	for _, rule := range provider.config.Rules {
+		if rule.Flexible {
+			flexibleTags[rule.Key] = "simulated-alternate-value"
+		}
 	}
 	rdsTags := cloneTags(validTags)
-	rdsTags["Owner"] = "platform-team"
+	delete(rdsTags, "Date")
+	rdsTags["Project"] = "yriser"
 	resources := []Resource{
 		{ID: fmt.Sprintf("arn:aws:ec2:%s:000000000000:instance/i-yriser-test-valid", region), Tags: validTags},
 		{ID: "arn:aws:s3:::yriser-test-assets", Tags: invalidS3Tags},

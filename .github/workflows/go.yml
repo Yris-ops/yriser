@@ -18,6 +18,18 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
-      - run: go test -race ./...
+      - run: go test -race -coverprofile=coverage.out ./...
+      - run: go tool cover -func=coverage.out
       - run: go vet ./...
       - run: go build -o /tmp/yriser ./cmd/yriser
+      - name: Generate HTML report smoke test
+        run: |
+          /tmp/yriser -t -r us-east-1 -b
+          test -f output/html/yriser-000000000000-*-us-east-1.html
+          grep -q "Executive summary" output/html/yriser-000000000000-*-us-east-1.html
+          grep -q "Compliance by AWS service" output/html/yriser-000000000000-*-us-east-1.html
+      - name: Upload coverage report
+        uses: actions/upload-artifact@v4
+        with:
+          name: go-coverage
+          path: coverage.out

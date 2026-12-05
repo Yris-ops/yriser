@@ -51,15 +51,33 @@ go build -o yriser ./cmd/yriser
 ./yriser -p <aws_profile> -r "us-east-1 eu-west-1"
 ```
 
-Yriser reads `config.txt` and writes CSV, HTML and JSON reports under `output/`. AWS environment credentials, shared profiles, IAM roles and AWS SSO profiles are supported.
+Yriser reads `config.yaml` and writes CSV, HTML and JSON reports under `output/`. AWS environment credentials, shared profiles, IAM roles and AWS SSO profiles are supported.
+
+Assessment history is stored locally in SQLite under the operating system's user configuration directory (`yriser/history.db`). Override the location with `-d /path/to/history.db`. The database stays outside `output/`, so it is not included in report uploads.
 
 ### Configuration
 
 ``` shell
-vi config.txt
+vi config.yaml
 ```
 
-Below `## TAG KEY`, list the tag keys. Below `## TAG VALUE`, add one corresponding allowed-value list per key. Use `()` for a required tag whose values are not fixed.
+List each required tag under `tags`. Set `allowed_values` for a fixed list, or `flexible: true` when values may vary. Optional validators (`pattern`, `min_length`, `max_length`, `case` and `date_format`) can further constrain either policy. Optional `remediation_value` sets the concrete value used by the report's AWS CLI remediation example; choose a value that is correct for the affected resources. For fixed-value rules, it must be one of `allowed_values`. Optional `description`, `severity` and `excluded_services` fields provide richer reporting:
+
+```yaml
+version: 1
+tags:
+  - key: Environment
+    allowed_values: [development, test, staging, production]
+    remediation_value: production
+  - key: Owner
+    description: Team accountable for the resource
+    severity: critical
+    flexible: true
+  - key: "Cost-Center"
+    allowed_values: [engineering, finance, operations]
+```
+
+`remediation_value` is an explicit recommendation, not an automatic choice. For flexible tags such as `Owner`, configure it only if the same value is correct for every affected resource. Otherwise, enter the appropriate value for each resource in the HTML report before copying its command.
 
 ### Start
 
@@ -87,7 +105,7 @@ docker run --rm \
   -e AWS_ACCESS_KEY_ID \
   -e AWS_SECRET_ACCESS_KEY \
   -e AWS_SESSION_TOKEN \
-  -v "$PWD/config.txt:/home/yriser/config.txt:ro" \
+  -v "$PWD/config.yaml:/home/yriser/config.yaml:ro" \
   -v "$PWD/output:/home/yriser/output" \
   yriser:latest
 ```
@@ -108,9 +126,9 @@ You can run Yriser from your workstation, an EC2 instance, ECS Fargate or any ot
 
 Yriser uses the AWS SDK credential chain, including environment credentials, shared profiles, SSO and IAM roles.
 
-By default, Yriser generates CSV, HTML and JSON reports.
+By default, Yriser generates CSV, HTML and JSON reports. Use the optional AWS Config aggregator inventory for broader recorded-resource coverage, configure value validators in `config.yaml`, and add CI gates for new or high-severity findings. Multi-account or multi-region runs also produce consolidated HTML and JSON summaries; GitHub Actions annotations are available with `--github-annotations`.
 
-The HTML report is saved under `output/html/`. It includes the assessment score, resource and tag metrics, AWS identity, searchable findings, flexible tag values and links to the generated CSV/JSON files. The light/dark theme toggle is available in the report header.
+The HTML report is saved under `output/html/`. It includes the assessment score, resource and tag metrics, AWS identity, executive risk summary, tag-rule coverage, a prioritized remediation plan, searchable findings, flexible tag values and links to the generated CSV/JSON files. Each remediation action includes the affected resource count, AWS services, recommended correction steps and a verification check. Findings can be filtered, sorted and exported from the page. The report compares each scan to the previous run for the same account and region. The report explains that the Yriser score equals compliant configured tag checks divided by total tag checks. The light/dark theme toggle is available in the report header.
 
 The screenshot below uses simulated test data.
 

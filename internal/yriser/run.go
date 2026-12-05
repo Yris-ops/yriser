@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 )
@@ -31,9 +32,13 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 		_, err = fmt.Fprintf(stdout, "Yriser %s\n", Version)
 		return err
 	case options.ShowConfig:
-		data, readErr := os.ReadFile("config.txt")
+		configPath, pathErr := ResolveConfigPath(".")
+		if pathErr != nil {
+			return pathErr
+		}
+		data, readErr := os.ReadFile(configPath)
 		if readErr != nil {
-			return fmt.Errorf("lecture de config.txt : %w", readErr)
+			return fmt.Errorf("could not read %s: %w", configPath, readErr)
 		}
 		_, err = stdout.Write(data)
 		return err
@@ -46,11 +51,15 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 			_, _ = fmt.Fprintln(stdout, "Yriser - FinOps tag assessment")
 		}
 	}
-	configFile, err := os.Open("config.txt")
+	configPath, err := ResolveConfigPath(".")
 	if err != nil {
-		return fmt.Errorf("ouverture de config.txt : %w", err)
+		return err
 	}
-	config, parseErr := ParseConfig(configFile)
+	configFile, err := os.Open(configPath)
+	if err != nil {
+		return fmt.Errorf("could not open %s: %w", configPath, err)
+	}
+	config, parseErr := ParseConfigFile(configPath, configFile)
 	closeErr := configFile.Close()
 	if parseErr != nil {
 		return parseErr
@@ -58,13 +67,19 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	if closeErr != nil {
 		return closeErr
 	}
+	if options.HistoryDB == "" {
+		options.HistoryDB, err = DefaultHistoryDatabasePath()
+		if err != nil {
+			return err
+		}
+	}
 	if options.TestMode {
 		if len(options.Regions) == 0 {
 			options.Regions = []string{"us-east-1"}
 		}
 		return Execute(ctx, options, config, newSimulatedAWSProvider(config), "output", stdout, stderr, time.Now)
 	}
-	provider, err := NewAWSProvider(ctx, options.Profile)
+	provider, err := NewAWSProviderWithInventory(ctx, options.Profile, options.InventorySource, options.ConfigAggregator, options.ConfigRegion)
 	if err != nil {
 		return err
 	}
@@ -115,36 +130,114 @@ func Execute(ctx context.Context, options Options, config Config, provider Provi
 	runTimestamp := now().Format("20060102150405")
 	reportOptions := ReportOptions{CSV: !options.DisableCSV, HTML: !options.DisableHTML, JSON: !options.DisableJSON}
 	var scanErrors []error
+	assessments := make([]Assessment, 0)
 	for _, region := range regions {
 		if _, err := fmt.Fprintf(stdout, "AWS Account %s [%s] being processed\n", identity.AccountID, region); err != nil {
 			return err
 		}
 		resources, listErr := provider.ListResources(ctx, region)
 		if listErr != nil {
-			_, _ = fmt.Fprintf(stderr, "Erreur pendant l'inventaire de %s : %v\n", region, listErr)
+			_, _ = fmt.Fprintf(stderr, "Error while inventorying %s: %v\n", region, listErr)
 			scanErrors = append(scanErrors, listErr)
 			resources = nil
 		}
-		assessment := Analyze(config, provider.Name(), identity, region, resources, now())
-		printCLIResults(stdout, assessment)
-		files, reportErr := WriteReports(outputDirectory, runTimestamp, assessment, config, reportOptions)
-		if reportErr != nil {
-			return reportErr
+		groups := groupInventoryResources(resources, identity, region)
+		groupKeys := make([]string, 0, len(groups))
+		for key := range groups {
+			groupKeys = append(groupKeys, key)
 		}
-		if err := printReportPaths(stdout, files, reportOptions); err != nil {
+		sort.Strings(groupKeys)
+		for _, key := range groupKeys {
+			group := groups[key]
+			assessment := Analyze(config, provider.Name(), group.identity, group.region, group.resources, now())
+			if inventoryProvider, ok := provider.(InventoryMetadataProvider); ok {
+				metadata := inventoryProvider.InventoryMetadata()
+				assessment.Coverage.Source = metadata.Source
+				assessment.Coverage.Status = metadata.Status
+				assessment.Coverage.Limitations = append(assessment.Coverage.Limitations, metadata.Limitations...)
+				if strings.HasPrefix(metadata.Source, "AWS Config Aggregator ") {
+					for index := range assessment.Exceptions {
+						if assessment.Exceptions[index].Status == "resource not discovered" {
+							assessment.Exceptions[index].Status = "not verifiable"
+						}
+					}
+				}
+			} else {
+				assessment.Coverage.Source = provider.Name()
+			}
+			if listErr != nil {
+				assessment.Coverage.InventorySucceeded = false
+				assessment.Coverage.Status = "failed"
+				assessment.Coverage.Failure = listErr.Error()
+				for index := range assessment.Exceptions {
+					assessment.Exceptions[index].Status = "not evaluated"
+				}
+			}
+			if options.HistoryDB != "" && listErr == nil {
+				if err := SaveAssessmentHistory(ctx, options.HistoryDB, &assessment, config); err != nil {
+					return err
+				}
+			}
+			printCLIResults(stdout, assessment)
+			files, reportErr := WriteReports(outputDirectory, runTimestamp, assessment, config, reportOptions)
+			if reportErr != nil {
+				return reportErr
+			}
+			if err := printReportPaths(stdout, files, reportOptions); err != nil {
+				return err
+			}
+			if listErr == nil {
+				if options.FailOnFindings && len(assessment.Issues) > 0 {
+					scanErrors = append(scanErrors, fmt.Errorf("CI threshold failed for %s/%s: found %d tagging findings", assessment.AccountID, group.region, len(assessment.Issues)))
+				}
+				if options.HasMinScore && assessment.Score < options.MinScore {
+					scanErrors = append(scanErrors, fmt.Errorf("CI threshold failed for %s/%s: score %.2f is below minimum %.2f", assessment.AccountID, group.region, assessment.Score, options.MinScore))
+				}
+				if options.FailOnNewFindings {
+					newCount := len(assessment.Issues)
+					if assessment.History != nil && assessment.History.HasPrevious {
+						newCount = assessment.History.NewFindings
+					}
+					if newCount > 0 {
+						scanErrors = append(scanErrors, fmt.Errorf("CI threshold failed for %s/%s: found %d new tagging findings", assessment.AccountID, group.region, newCount))
+					}
+				}
+				if options.FailOnSeverity != "" {
+					matches := findingsAtOrAboveSeverity(assessment.Issues, config.Rules, options.FailOnSeverity)
+					if matches > 0 {
+						scanErrors = append(scanErrors, fmt.Errorf("CI threshold failed for %s/%s: found %d findings at or above %s severity", assessment.AccountID, group.region, matches, options.FailOnSeverity))
+					}
+				}
+			}
+			if options.GitHubAnnotations {
+				if err := writeGitHubAnnotations(stderr, assessment, config.Rules); err != nil {
+					return err
+				}
+			}
+			if options.SlackWebhook != "" {
+				if err := SendSlack(ctx, options.SlackWebhook, assessment); err != nil {
+					_, _ = fmt.Fprintf(stderr, "Error while sending Slack report for %s: %v\n", group.region, err)
+					scanErrors = append(scanErrors, err)
+				}
+			}
+			assessments = append(assessments, assessment)
+		}
+	}
+	if len(assessments) > 1 {
+		files, err := WriteConsolidatedReports(outputDirectory, runTimestamp, assessments, reportOptions)
+		if err != nil {
 			return err
 		}
-		if options.SlackWebhook != "" {
-			if err := SendSlack(ctx, options.SlackWebhook, assessment); err != nil {
-				_, _ = fmt.Fprintf(stderr, "Erreur pendant l'envoi Slack pour %s : %v\n", region, err)
-				scanErrors = append(scanErrors, err)
+		for _, path := range files {
+			if _, err := fmt.Fprintf(stdout, "Consolidated report: %s\n", path); err != nil {
+				return err
 			}
 		}
 	}
 	if options.S3Bucket != "" {
 		uploader, ok := provider.(directoryUploader)
 		if !ok {
-			return errors.New("le fournisseur ne prend pas en charge l'envoi de fichiers")
+			return errors.New("provider does not support directory uploads")
 		}
 		if _, err := fmt.Fprintf(stdout, "\nUpload into the bucket: %s, please wait\n", options.S3Bucket); err != nil {
 			return err
@@ -198,8 +291,12 @@ func printCLIResults(writer io.Writer, assessment Assessment) {
 			}
 		}
 	}
-	_, _ = fmt.Fprintf(writer, "\n-> Scan completed! %s [%s] analysis: %d resources [100%%]\nYris score: %.2f%%\nCorrectly tagged: %d\nNumber of errors: %d\nResources with other tags: %d\nResources without tag: %d\n\n",
-		assessment.AccountID, assessment.Region, assessment.TotalResources, assessment.Score, assessment.CorrectTags, assessment.TagErrors, assessment.OtherTags, assessment.WithoutTags)
+	if !assessment.Coverage.InventorySucceeded {
+		_, _ = fmt.Fprintf(writer, "\n-> Scan failed! %s [%s] inventory could not be completed; score unavailable\n\n", assessment.AccountID, assessment.Region)
+		return
+	}
+	_, _ = fmt.Fprintf(writer, "\n-> Scan completed! %s [%s] analysis: %d resources [100%%]\nYris score: %.2f%%\nCorrectly tagged: %d\nNumber of errors: %d\nMissing required tags: %d\nResources with other tags: %d\nResources without tag: %d\n\n",
+		assessment.AccountID, assessment.Region, assessment.TotalResources, assessment.Score, assessment.CorrectTags, assessment.TagErrors, assessment.MissingTags, assessment.OtherTags, assessment.WithoutTags)
 }
 
 func printReportPaths(writer io.Writer, files ReportFiles, options ReportOptions) error {
@@ -221,6 +318,9 @@ func printReportPaths(writer io.Writer, files ReportFiles, options ReportOptions
 			return err
 		}
 		if err := printAbsolutePath(writer, "JSON", files.MultiJSON); err != nil {
+			return err
+		}
+		if err := printAbsolutePath(writer, "JSON summary", files.SummaryJSON); err != nil {
 			return err
 		}
 	}

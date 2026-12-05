@@ -12,7 +12,7 @@ FROM debian:bookworm-slim
 RUN useradd --uid 10001 --create-home --shell /usr/sbin/nologin yriser
 WORKDIR /home/yriser
 COPY --from=build --chown=yriser:yriser /out/yriser /usr/local/bin/yriser
-COPY --chown=yriser:yriser config.txt /home/yriser/config.txt
+COPY --chown=yriser:yriser config.yaml /home/yriser/config.yaml
 COPY --chown=yriser:yriser file/logo.txt /home/yriser/file/logo.txt
 
 USER yriser
