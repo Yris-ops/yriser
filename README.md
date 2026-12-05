@@ -132,7 +132,7 @@ The HTML report is saved under `output/html/`. It includes the assessment score,
 
 The screenshot below uses simulated test data.
 
-![Yriser report dashboard in light theme](docs/tutorials/img/output-html.png)
+![Yriser report dashboard overview in dark theme](docs/tutorials/img/output-html.png)
 
 You can always use -h to access to the usage information and all the possible options:
 

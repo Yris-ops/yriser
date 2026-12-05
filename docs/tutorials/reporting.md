@@ -33,15 +33,27 @@ The HTML report is a self-contained dashboard with no external asset requests. U
 
 The overview presents the assessment score and scan metrics, executive risk summary, report parameters, AWS identity, tag-rule coverage and service breakdown. The score formula is described below. Active exceptions are excluded from the compliance denominator and displayed separately; they are not counted as compliant checks.
 
+![Yriser report dashboard overview](img/output-html.png)
+
 #### Tag assessment details
 
 The tag assessment table includes invalid values, missing tags, untagged resources and correctly tagged configured values. Use **Assessment result** to show findings only (the default), correctly tagged checks, a specific result type, or all results. Search and filter by tag key or AWS service, sort by column, and export all matching rows as CSV or JSON. Results are paginated in groups of 25 when needed. Flexible tag values observed during the scan are shown separately. The theme can be switched between light and dark.
 
+![Yriser report findings and filters](img/output-html-findings.png)
+
 The **Jump to section** and **Downloads** menus close when you click outside them, select a menu item, or press Escape.
+
+#### Rule and service coverage
+
+The rule coverage table summarizes configured policies, allowed values, validation constraints, findings and scores. The service breakdown shows how compliance varies across AWS services.
+
+![Yriser tag rule and AWS service coverage](img/output-html-coverage.png)
 
 #### Remediation plan
 
 The plan contains an action for each configured tag rule with findings. Actions are ordered by severity and finding count and include affected resource counts and AWS services; totals can overlap when a resource has multiple findings. Expand an action and a resource ARN to see correction steps, verification guidance and an AWS CLI example. For fixed-value rules, select from `allowed_values`; a configured `remediation_value` is selected by default. For flexible rules, enter the value for that resource. The command preview updates as you edit it, and **Copy command** remains disabled until a value is supplied. If clipboard access is blocked, the report offers a manual-copy fallback.
+
+![Yriser remediation plan](img/output-html-remediation.png)
 
 Yriser does not execute remediation commands. The generic Resource Groups Tagging API supports only certain resource types; if it does not support a listed ARN, use the service-specific tagging command instead.
 
@@ -63,9 +75,7 @@ A compliant check means that a configured tag key is present and its value follo
 
 Use `--fail-on-severity` to gate a pipeline on findings at or above a configured severity, or `--fail-on-new-findings` to allow existing findings while failing on regressions. The latter compares the scan with the previous assessment for the same provider, account and region in the selected SQLite database; if there is no previous run, current findings are treated as new. `--github-annotations` emits each finding as a GitHub Actions annotation, escaping user-controlled values so they cannot create extra workflow commands. See [Command-line options](command.md#command-line-options) for examples and all available thresholds.
 
-The screenshots below use simulated data generated with `./yriser -t`.
-
-![Yriser report dashboard in light theme](img/output-html.png)
+The screenshots above use simulated data generated with `./yriser -t`.
 
 ### CSV
 
